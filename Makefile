@@ -7,10 +7,10 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
-.PHONY: setup data fetch smoke train test demo clean help
+.PHONY: setup data fetch smoke train test explain demo clean help
 
 help:
-	@echo "Targets: setup | data | fetch | smoke | train | test | demo | clean"
+	@echo "Targets: setup | data | fetch | smoke | train | test | explain | demo | clean"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -37,6 +37,9 @@ train:
 
 test:
 	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 $(PY) -m pytest -q
+
+explain:
+	$(PY) scripts/explain_synthetic.py --config $(CONFIG)
 
 demo:
 	$(VENV)/bin/streamlit run app/streamlit_app.py -- --config $(CONFIG)

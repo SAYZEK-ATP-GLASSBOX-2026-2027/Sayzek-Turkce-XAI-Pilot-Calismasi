@@ -59,8 +59,12 @@ training:
   smoke_steps: 20
 
 explain:
-  shap_max_evals: 200
-  target_class: 1  # positive-class contribution
+  # SHAP evaluations per sentence. Keep small for laptop runs; raise for sharper heatmaps.
+  shap_max_evals: 300
+  # Tests override this via CLI / config fixture to stay fast.
+  shap_max_evals_smoke: 20
+  target_class: predicted  # one of: predicted, 0, 1
+  output_dir: outputs/explanations
 
 app:
   title: "Konu 31 — Turkce Duygu Analizi ve Aciklanabilirlik"

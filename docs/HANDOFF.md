@@ -1,3 +1,9 @@
+## 2026-12-09 · Codex · NEEDS_REVIEW
+Yapılan: T003 — src/explain.py, scripts/explain_synthetic.py ve tests/test_explain.py eklendi; Makefile'a explain hedefi ve help/PHONY girdisi eklendi. configs/demo.yaml yalnızca okundu; Claude'un mevcut değişiklikleri korundu.
+İşlev: Text masker + softmax text-classification pipeline ile predicted/0/1 sınıfına token SHAP değerleri; yerel klasör veya önbellekteki model desteği, eşit token/değer sayısı ve JSON şeması. CLI config/CSV okuyup model/id bazında JSON yazar, yerel klasör yoksa taban modele geçişi bildirir.
+Doğrulama: AST, make -n explain ve git diff --check geçti. HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 ile .venv/bin/python -m pytest -q tests/test_explain.py: 1 geçti (10,51 sn), yalnızca BERTurk/tek cümle/max_evals=20/CPU ve tek iş parçacığı; ilk denemedeki pipeline liste biçimi hatası düzeltildi.
+Açık: İnsan eğitimiyle yarışmamak için tam pytest, eğitim/smoke/fetch/explain ve ağ/kurulum çalıştırılmadı. ELECTRA, yerel ince ayarlı model, sabit hedef sınıfları ve toplu CLI gerçek modellerle koşulmadı; ham taban modelin sınıflandırıcı başlığı eğitimsizdir. Claude incelemesi bekleniyor.
+
 ## 2026-12-09 · Codex · NEEDS_HUMAN
 Yapılan: T002-r1 — yalnızca requirements.txt, scripts/fetch_finetune_data.py ve docs/HANDOFF.md güncellendi; pyarrow>=14,<17 eklendi, numpy>=1.26.4,<2.0 korundu. configs/demo.yaml yalnızca okundu.
 Veri: Kolonlar/izinli etiketler config'ten okunur, ClassLabel int2str ile çözülür; eksik kolon veya bilinmeyen etiket ValueError üretir. Notr, boş/<3 kelimelik metinler ve tekrarlar elenir; kaynak train'den seed=42 ile train {0:2250,1:2250}, validation {0:250,1:250} seçilir; doğru yerel sayımlarda indirme atlanır, iki yolda da sayımlar yazdırılır.
