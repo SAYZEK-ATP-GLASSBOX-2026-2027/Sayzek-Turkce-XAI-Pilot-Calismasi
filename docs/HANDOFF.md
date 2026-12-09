@@ -1,3 +1,18 @@
+## 2026-12-09 · Codex · NEEDS_HUMAN
+Yapılan: T002-r1 — yalnızca requirements.txt, scripts/fetch_finetune_data.py ve docs/HANDOFF.md güncellendi; pyarrow>=14,<17 eklendi, numpy>=1.26.4,<2.0 korundu. configs/demo.yaml yalnızca okundu.
+Veri: Kolonlar/izinli etiketler config'ten okunur, ClassLabel int2str ile çözülür; eksik kolon veya bilinmeyen etiket ValueError üretir. Notr, boş/<3 kelimelik metinler ve tekrarlar elenir; kaynak train'den seed=42 ile train {0:2250,1:2250}, validation {0:250,1:250} seçilir; doğru yerel sayımlarda indirme atlanır, iki yolda da sayımlar yazdırılır.
+Doğrulama: AST başarılı; çevrimdışı pytest önce/sonra 8 geçti, 2 önbellek eksikliğinden atlandı. Bellek içi kontroller: 5000 benzersiz örnek, %10 validation, özel kolonlar/ClassLabel, filtreler, kota sonrası bilinmeyen etiket hatası, JSONL çıktısı ve indirmesiz tekrar kullanım geçti; ağ/kurulum/fetch/smoke/train çalıştırılmadı.
+Açık: pip çözümleyici/dry-run çalıştırılmadı; insan make setup ile uyumluluğu doğrulamalı, ardından make fetch ile dbmdz/bert-base-turkish-cased ve dbmdz/electra-base-turkish-cased-discriminator model/config/tokenizer dosyalarını, xlm-roberta-base tokenizer dosyalarını ve data/raw/winvoker_tr_sentiment/{train,validation}.jsonl verisini önbelleğe almalı. Gerçek Hugging Face indirmesi bu turda doğrulanmadı.
+
+## 2026-12-09 · Claude · DATASET
+Veri seti: `winvoker/turkish-sentiment-analysis-dataset` · Lisans: CC-BY-SA-4.0 · Kaynak: https://huggingface.co/datasets/winvoker/turkish-sentiment-analysis-dataset (HF kartından doğrulandı). İnce ayarda yalnızca Positive→1 ve Negative→0; Notr düşürülür.
+
+## 2026-12-09 · Codex · NEEDS_HUMAN
+Yapılan: T002 — scripts/{fetch_finetune_data,fetch_models,train}.py, src/{__init__,data,models,finetune}.py, tests/{conftest,test_models,test_finetune_smoke}.py ve Makefile hazırlandı; kaynak winvoker/turkish-sentiment-analysis-dataset, lisans CC-BY-SA-4.0, çıktı JSONL; seed=42 ile dengeli ve metinleri ayrık train/validation seçilir.
+Doğrulama: Çevrimdışı pytest toplam 8 geçti / 2 önbellek eksikliğinden atlandı; T002 testleri 2 skip. On Python dosyası söz dizimi kontrolünden, örnekleme kontrolleri ve make -n fetch smoke train test kuru çalışması geçti; make test yalnızca pytest çağırır. Ağ, kurulum, fetch/smoke/train çalıştırılmadı; mevcut AGENTS.md ve görev dosyası değişiklikleri korundu.
+Açık: .venv import kontrolü PyArrow 26.0.1 → NumPy >=2 gereksinimi ile mevcut NumPy 1.26.4 uyumsuzluğunda kaldı; sistem Python'unda transformers yok. İnsan, PyTorch 2.2 / NumPy 1.26 ile uyumlu PyArrow kurulumunu düzeltmeli; kalıcı bağımlılık kısıtı requirements.txt için Claude incelemesi gerekir. Gerçek Trainer koşusu henüz doğrulanamadı.
+İnsan: dbmdz/bert-base-turkish-cased ve dbmdz/electra-base-turkish-cased-discriminator için config/tokenizer/ağırlıklar, xlm-roberta-base için tokenizer ve data/raw/winvoker_tr_sentiment/{train,validation}.jsonl gerekli; ortam düzeldikten sonra make fetch, çevrimdışı import/pytest kontrolü, make smoke ve ayrı terminalde make train çalıştırılmalı.
+
 ## 2026-12-09 · Codex · NEEDS_REVIEW
 Yapılan: T001 — requirements.txt, scripts/make_synthetic.py, tests/test_synthetic.py ve data/synthetic/sentiment_tr.csv hazırlandı; 30 cümle, 15 minimal çift, 15/15 sınıf dengesi ve etiket başına 10 örnek üretildi.
 Doğrulama: Mevcut Python 3.12.5 / pytest 9.0.2 ile 8 test geçti; seed=42, UTF-8/LF ve iki CLI çalıştırmasının byte-eşliği doğrulandı. Önceden var olan çalışma ağacı değişiklikleri korundu.

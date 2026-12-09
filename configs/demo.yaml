@@ -20,15 +20,22 @@ models:
 finetune_data:
   hf_dataset: winvoker/turkish-sentiment-analysis-dataset
   license: CC-BY-SA-4.0
-  # Drop the Notr class; map Positive -> 1, Negative -> 0.
+  # Column names are not guessed; they must exist in the source dataset.
+  text_column: text
+  label_column: label
+  # Every label observed in the source must appear here; unknown values abort.
+  # Positive/Negative are kept; Notr is a known class that is explicitly dropped.
+  allowed_source_labels: [Negative, Notr, Positive]
   keep_labels: [Positive, Negative]
   label_map:
     Negative: 0
     Positive: 1
-  # Balanced subset sizes per split (per class).
+  # 5000-row balanced subset (2500 per class), 10% held out for validation.
   samples_per_class:
-    train: 2000
-    validation: 500
+    train: 2250
+    validation: 250
+  # Rows with fewer tokens than this are skipped.
+  min_words: 3
   cache_dir: data/raw/winvoker_tr_sentiment
 
 synthetic_data:

@@ -7,10 +7,10 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
-.PHONY: setup data train test demo clean help
+.PHONY: setup data fetch smoke train test demo clean help
 
 help:
-	@echo "Targets: setup | data | train | test | demo | clean"
+	@echo "Targets: setup | data | fetch | smoke | train | test | demo | clean"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -21,13 +21,22 @@ data:
 	$(PY) scripts/make_synthetic.py --config $(CONFIG)
 	$(PY) scripts/fetch_finetune_data.py --config $(CONFIG)
 
+fetch:
+	$(PY) scripts/fetch_finetune_data.py --config $(CONFIG)
+	$(PY) scripts/fetch_models.py --config $(CONFIG)
+
+smoke:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/train.py --config $(CONFIG) --model berturk --max-steps 20 --smoke
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/train.py --config $(CONFIG) --model electra --max-steps 20 --smoke
+
 train:
 	$(PY) scripts/train.py --config $(CONFIG) --model berturk
 	$(PY) scripts/train.py --config $(CONFIG) --model electra
 
 test:
-	$(PY) -m pytest -q
-	$(PY) scripts/train.py --config $(CONFIG) --model berturk --max-steps 20 --smoke
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 $(PY) -m pytest -q
 
 demo:
 	$(VENV)/bin/streamlit run app/streamlit_app.py -- --config $(CONFIG)

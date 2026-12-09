@@ -2,6 +2,7 @@
 # NumPy 1.x is required for the PyTorch 2.2 binary interface.
 transformers>=4.44.2,<4.46
 datasets>=2.21,<3.0
+pyarrow>=14,<17
 tokenizers>=0.19.1,<0.21
 torch>=2.2.2,<2.3
 accelerate>=0.33,<0.35

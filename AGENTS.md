@@ -71,6 +71,23 @@ yönlendirmesiyle değiştirilir.
   `--max-steps 20 --smoke` ile kısa bir duman testi koşturur. Tam eğitimi
   insan ayrı bir terminalde başlatır.
 
+### 4.1 Ağ ve Uzun Koşu Kuralı
+Codex sandbox'ı (`-s workspace-write`) **ağa çıkamaz**. Bu nedenle:
+
+- `pip install` / `make setup`, Hugging Face'ten model veya veri indirme
+  (`make fetch`), ve tam eğitim (`make train`) **insan geliştirici tarafından
+  ayrı bir terminalde** çalıştırılır. Bu komutlar `codex exec` üzerinden
+  denenmez.
+- Codex yalnızca kodu yazar ve **önbellekteki (cache'li) dosyalarla çevrimdışı
+  çalışan kısa testler** koşturur. Çevrimdışı mod için:
+  ```bash
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 .venv/bin/python -m pytest -q
+  ```
+- Codex bir indirme veya ağ erişimi gerektiren adımla karşılaşırsa **durur** ve
+  `docs/HANDOFF.md` içine `NEEDS_HUMAN` etiketiyle not düşer; hangi dosyanın /
+  modelin önbelleğe alınması gerektiğini açıkça yazar.
+- Testler, gerekli önbellek yoksa **başarısız olmaz, atlanır** (pytest skip).
+
 ## 5. Güvenlik Sınırları
 
 Aşağıdaki işlemler **her iki ajan için de** insan onayı gerektirir; otomatik
