@@ -229,20 +229,43 @@ def show_tokenizers(config: dict, examples: list[dict]) -> None:
                         st.info(f"Tokenizer önbellekte yok veya okunamadı. {error}")
 
 
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Return the Wilson score interval for a binomial proportion."""
+    # phat = k / n
+    # denom = 1 + z^2 / n
+    # center = (phat + z^2 / (2n)) / denom
+    # halfwidth = z * sqrt(phat*(1-phat)/n + z^2/(4n^2)) / denom
+    # lo, hi = center - halfwidth, center + halfwidth
+    phat = k / n
+    denom = 1 + z ** 2 / n
+    center = (phat + z ** 2 / (2 * n)) / denom
+    halfwidth = z * math.sqrt(phat * (1 - phat) / n + z ** 2 / (4 * n ** 2)) / denom
+    return center - halfwidth, center + halfwidth
+
+
 def show_metrics(config: dict) -> None:
     """Accept both plain metric names and Trainer's evaluation prefixes."""
+    n = config["finetune_data"]["samples_per_class"]["validation"] * 2
+    st.caption(f"İnce ayar sonuçları — pilot, n={n} doğrulama.")
     st.subheader("İnce ayar metrikleri")
     rows = []
     for key in MAIN_MODELS:
         metrics = read_json(resolve_path(config["models"][key]["output_dir"]) / "all_results.json")
         if metrics is None:
             st.caption(f"{MODEL_LABELS[key]}: metrik yok — ince ayar henüz çalıştırılmadı")
+        accuracy = (metrics or {}).get("eval_accuracy", (metrics or {}).get("accuracy"))
+        interval = "—"
+        if accuracy is not None:
+            lo, hi = wilson_interval(round(accuracy * n), n)
+            interval = f"[{lo:.3f}, {hi:.3f}]"
         rows.append({
             "Model": MODEL_LABELS[key],
-            "Accuracy": (metrics or {}).get("eval_accuracy", (metrics or {}).get("accuracy")),
+            "Accuracy": accuracy,
+            "Acc 95% CI": interval,
             "F1 (macro)": (metrics or {}).get("eval_f1_macro", (metrics or {}).get("f1_macro")),
         })
     st.table(rows)
+    st.caption("n=500 doğrulama örneği; iki modelin doğruluğu arasındaki fark istatistiksel olarak anlamlı değildir.")
 
 
 def main() -> None:
