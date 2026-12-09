@@ -1,0 +1,31 @@
+id,text,label,pair_id,tag
+s001,Fotoğraflarımı yedekleyebildim.,1,p001,agglutination
+s002,Fotoğraflarımı yedekleyemedim.,0,p001,agglutination
+s003,Bu hizmet iyi.,1,p002,negation
+s004,Bu hizmet iyi değil.,0,p002,negation
+s005,Bu deneyimi sevdim.,1,p003,negation
+s006,Bu deneyimi sevmedim.,0,p003,negation
+s007,"Bravo, restoran yine sıcak yemek göndermiş!",1,p004,irony
+s008,"Bravo, restoran yine soğuk yemek göndermiş!",0,p004,irony
+s009,"Süper, aboneliğim yine indirimle yenilenmiş!",1,p005,irony
+s010,"Süper, aboneliğim yine zamla yenilenmiş!",0,p005,irony
+s011,Yemekten hoşlandım.,1,p006,negation
+s012,Yemekten hoşlanmadım.,0,p006,negation
+s013,Siparişimi değiştirebiliyorum.,1,p007,agglutination
+s014,Siparişimi değiştiremiyorum.,0,p007,agglutination
+s015,"Muhteşem, kargo yine sağlam gelmiş!",1,p008,irony
+s016,"Muhteşem, kargo yine hasarlı gelmiş!",0,p008,irony
+s017,"Harika, siparişim yine eksiksiz geldi!",1,p009,irony
+s018,"Harika, siparişim yine eksik geldi!",0,p009,irony
+s019,Bu uygulamayı kişiselleştirebiliyorum.,1,p010,agglutination
+s020,Bu uygulamayı kişiselleştiremiyorum.,0,p010,agglutination
+s021,Menüleri özelleştirebiliyorum.,1,p011,agglutination
+s022,Menüleri özelleştiremiyorum.,0,p011,agglutination
+s023,Bu filmi beğendim.,1,p012,negation
+s024,Bu filmi beğenmedim.,0,p012,negation
+s025,"Ne güzel, uygulama yine sorunsuz çalışıyor!",1,p013,irony
+s026,"Ne güzel, uygulama yine hatalı çalışıyor!",0,p013,irony
+s027,Bu cihazı kullanabiliyorum.,1,p014,agglutination
+s028,Bu cihazı kullanamıyorum.,0,p014,agglutination
+s029,Bu fiyatı uygun buldum.,1,p015,negation
+s030,Bu fiyatı uygun bulmadım.,0,p015,negation

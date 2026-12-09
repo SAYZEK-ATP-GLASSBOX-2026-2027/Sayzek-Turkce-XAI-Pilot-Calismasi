@@ -1,0 +1,15 @@
+# Python 3.10-3.12; PyTorch 2.2 supports both Intel and Apple Silicon Macs.
+# NumPy 1.x is required for the PyTorch 2.2 binary interface.
+transformers>=4.44.2,<4.46
+datasets>=2.21,<3.0
+tokenizers>=0.19.1,<0.21
+torch>=2.2.2,<2.3
+accelerate>=0.33,<0.35
+shap>=0.46,<0.47
+scikit-learn>=1.5,<1.6
+numpy>=1.26.4,<2.0
+pandas>=2.2,<2.3
+pyyaml>=6.0.2,<6.1
+streamlit>=1.38,<1.40
+matplotlib>=3.9,<3.10
+pytest>=8.3,<9.0

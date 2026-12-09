@@ -1,0 +1,60 @@
+# Konu 31 demo configuration.
+# All training runs read this file; the Streamlit app reads model names and paths.
+
+seed: 42
+
+models:
+  berturk:
+    hf_name: dbmdz/bert-base-turkish-cased
+    output_dir: outputs/berturk
+  electra:
+    hf_name: dbmdz/electra-base-turkish-cased-discriminator
+    output_dir: outputs/electra
+  # Enabled only if berturk and electra share an identical vocabulary
+  # (decision made at T004; see docs/DEMO_SPEC.md §2).
+  xlmr:
+    hf_name: xlm-roberta-base
+    output_dir: outputs/xlmr
+    enabled_if_vocab_identical: true
+
+finetune_data:
+  hf_dataset: winvoker/turkish-sentiment-analysis-dataset
+  license: CC-BY-SA-4.0
+  # Drop the Notr class; map Positive -> 1, Negative -> 0.
+  keep_labels: [Positive, Negative]
+  label_map:
+    Negative: 0
+    Positive: 1
+  # Balanced subset sizes per split (per class).
+  samples_per_class:
+    train: 2000
+    validation: 500
+  cache_dir: data/raw/winvoker_tr_sentiment
+
+synthetic_data:
+  path: data/synthetic/sentiment_tr.csv
+  min_rows: 30
+  max_rows: 50
+  min_pairs: 15
+  tags: [negation, irony, agglutination]
+  seed: 42
+
+training:
+  num_train_epochs: 2
+  per_device_train_batch_size: 16
+  per_device_eval_batch_size: 32
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_length: 64
+  metric_for_best_model: f1_macro
+  # Smoke test: --max_steps 20 (invoked via `make test`).
+  smoke_steps: 20
+
+explain:
+  shap_max_evals: 200
+  target_class: 1  # positive-class contribution
+
+app:
+  title: "Konu 31 — Turkce Duygu Analizi ve Aciklanabilirlik"
+  port: 8501

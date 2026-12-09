@@ -1,0 +1,36 @@
+# Konu 31 demo — Make targets.
+# Human runs `make train` in a separate terminal; agents do not run it.
+
+PYTHON ?= python3
+VENV   ?= .venv
+PY     := $(VENV)/bin/python
+PIP    := $(VENV)/bin/pip
+CONFIG ?= configs/demo.yaml
+
+.PHONY: setup data train test demo clean help
+
+help:
+	@echo "Targets: setup | data | train | test | demo | clean"
+
+setup:
+	$(PYTHON) -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install -r requirements.txt
+
+data:
+	$(PY) scripts/make_synthetic.py --config $(CONFIG)
+	$(PY) scripts/fetch_finetune_data.py --config $(CONFIG)
+
+train:
+	$(PY) scripts/train.py --config $(CONFIG) --model berturk
+	$(PY) scripts/train.py --config $(CONFIG) --model electra
+
+test:
+	$(PY) -m pytest -q
+	$(PY) scripts/train.py --config $(CONFIG) --model berturk --max-steps 20 --smoke
+
+demo:
+	$(VENV)/bin/streamlit run app/streamlit_app.py -- --config $(CONFIG)
+
+clean:
+	rm -rf outputs/* $(VENV) .pytest_cache __pycache__

@@ -66,6 +66,10 @@ yönlendirmesiyle değiştirilir.
 - **Codex → Claude:** Codex, Claude'u çağırmaz. İnceleme gerekiyorsa
   `docs/HANDOFF.md` içine `NEEDS_REVIEW` etiketiyle not düşer; Claude bir
   sonraki turda bunu görür.
+- **Uzun koşular yasak:** `make train` ve benzeri tam eğitim koşuları
+  `codex exec` üzerinden **çalıştırılmaz**. Codex yalnızca kodu yazar ve
+  `--max-steps 20 --smoke` ile kısa bir duman testi koşturur. Tam eğitimi
+  insan ayrı bir terminalde başlatır.
 
 ## 5. Güvenlik Sınırları
 
