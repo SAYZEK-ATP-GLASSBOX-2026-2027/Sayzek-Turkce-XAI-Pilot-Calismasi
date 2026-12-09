@@ -13,6 +13,7 @@ from scripts import faithfulness
 from src.faithfulness import (
     bootstrap_ci,
     comprehensiveness,
+    count_positive,
     mask_top_k_indices,
     random_baseline_masks,
     sufficiency,
@@ -61,11 +62,11 @@ class FakeTokenizer:
 def example():
     # The original probability deliberately differs from the fake predictor's
     # unmasked probability, making accidental recomputation detectable.
-    return json.loads('''{
+    return {
         "tokens": ["[CLS]", "Bu", "film", "##i", "beğendim", ".", "[UNK]", "[PAD]", "[SEP]"],
         "values": [99, 0.1, -0.8, 0.2, 0.5, 0.05, 99, 99, 99],
         "prob": 0.9, "pred_label": 1, "target": "predicted"
-    }''')
+    }
 
 
 def fake_predict(encoded, pred_label):
@@ -75,10 +76,37 @@ def fake_predict(encoded, pred_label):
 
 
 def test_mask_top_k_indices_basic():
-    assert mask_top_k_indices([0.1, -0.5, 0.3, 0.05], k=2) == [1, 2]
-    assert mask_top_k_indices([-0.5, 0.5, 0.5], k=2) == [0, 1]
+    assert mask_top_k_indices([0.1, -0.5, 0.3, 0.05], k=2, mode="abs") == [1, 2]
+    assert mask_top_k_indices([-0.5, 0.5, 0.5], k=2, mode="abs") == [0, 1]
     assert mask_top_k_indices([], 0) == []
     assert mask_top_k_indices([1, 3, 2], 0) == []
+
+
+def test_mask_top_k_signed_vs_abs():
+    values = [0.1, -0.5, 0.3, 0.05]
+    assert mask_top_k_indices(values, 2) == [2, 0]
+    assert mask_top_k_indices(values, 2, mode="signed") == [2, 0]
+    assert mask_top_k_indices(values, 2, mode="abs") == [1, 2]
+
+
+def test_mask_top_k_signed_tie_break():
+    assert mask_top_k_indices([0.2, 0.2, -0.1], 1, mode="signed") == [0]
+
+
+@pytest.mark.parametrize("values", [[-0.5, -0.1, 0.2], [0.0, -0.1, 0.2]])
+def test_mask_top_k_signed_insufficient_positive(values):
+    with pytest.raises(ValueError, match="^insufficient positive attributions for signed top-k$"):
+        mask_top_k_indices(values, 2, mode="signed")
+
+
+def test_mask_top_k_invalid_mode():
+    with pytest.raises(ValueError, match="mode"):
+        mask_top_k_indices([0.2], 1, mode="xyz")
+
+
+def test_count_positive():
+    assert count_positive([0.1, -0.2, 0.0, 0.3]) == 2
+    assert count_positive([]) == 0
 
 
 def test_random_baseline_reproducible():
@@ -128,8 +156,8 @@ def test_special_tokens_excluded_from_both_mask_pools():
         encoded_calls.append(encoded)
         return fake_predict(encoded, label)
 
-    measured, skipped = faithfulness.evaluate_example(item, tokenizer, predict, [1], repeats=3)
-    assert skipped == {1: 0}
+    measured, skipped = faithfulness.evaluate_example(item, tokenizer, predict, [1], repeats=3, mode="abs")
+    assert skipped == {1: {"abs": {"n_skipped_insufficient_tokens": 0}}}
     assert len(encoded_calls) == 2 + 2 * 3
     assert measured[0]["comprehensiveness_shap"] == pytest.approx(0.9 - 0.33)
     assert measured[0]["sufficiency_shap"] == pytest.approx(0.9 - 0.22)
@@ -138,7 +166,7 @@ def test_special_tokens_excluded_from_both_mask_pools():
         assert tokens[6:8] == ["[UNK]", "[PAD]"]
         assert encoded["input_ids"].count(101) == encoded["input_ids"].count(102) == 1
         assert encoded["attention_mask"][-2] == 0
-    assert tokenizer.converted[0][2] == "[MASK]"
+    assert tokenizer.converted[-2][2] == "[MASK]"
     assert faithfulness.valid_token_indices(["", " ", "<extra>", "[MASK]"], tokenizer) == []
 
 
@@ -154,10 +182,33 @@ def test_short_examples_are_skipped_per_k_without_prediction():
     tokenizer = FakeTokenizer()
     item = {"tokens": ["[UNK]", "Bu", "[PAD]"], "values": [99, 0.1, 99], "pred_label": 1, "prob": 0.9}
     rows, skipped = faithfulness.evaluate_example(item, tokenizer, lambda *args: calls.append(args), [2, 3])
-    assert rows == [] and skipped == {2: 1, 3: 1} and calls == []
+    assert rows == [] and calls == []
+    for k in (2, 3):
+        assert skipped[k] == {
+            "signed": {"n_skipped_insufficient_tokens": 1, "n_skipped_insufficient_positive": 0},
+            "abs": {"n_skipped_insufficient_tokens": 1},
+        }
     rows, skipped = faithfulness.evaluate_example(item, tokenizer, fake_predict, [1, 2])
-    assert [row["k"] for row in rows] == [1] and skipped == {1: 0, 2: 1}
+    assert [(row["k"], row["mode"]) for row in rows] == [(1, "signed"), (1, "abs")]
+    for mode in faithfulness.MODES:
+        assert skipped[1][mode]["n_skipped_insufficient_tokens"] == 0
+        assert skipped[2][mode]["n_skipped_insufficient_tokens"] == 1
     assert rows[0]["comprehensiveness_shap"] == pytest.approx(rows[0]["comprehensiveness_random_mean"])
+
+
+def test_evaluate_example_signed_mode_skips_when_insufficient_positive(monkeypatch):
+    item = {"tokens": ["[CLS]", "Bu", "film", "[SEP]"], "values": [99, 0.2, -0.5, 99],
+            "prob": 0.9, "pred_label": 1}
+    monkeypatch.setattr(faithfulness, "valid_token_indices", lambda tokens, tokenizer: [1, 2])
+
+    def forbidden_predict(*args):
+        pytest.fail("A skipped signed example must not request predictions")
+
+    rows, skipped = faithfulness.evaluate_example(item, FakeTokenizer(), forbidden_predict, [2], mode="signed")
+    assert rows == []
+    assert skipped == {2: {"signed": {
+        "n_skipped_insufficient_tokens": 0, "n_skipped_insufficient_positive": 1,
+    }}}
 
 
 def test_bootstrap_ci_monotone():
@@ -187,43 +238,85 @@ def test_summary_bootstraps_paired_example_deltas():
 def test_memory_report_schema_sources_models_and_skip_counts():
     rows, summaries = [], {}
     short = {"tokens": ["[UNK]"], "values": [99], "prob": 0.6, "pred_label": 1}
+    one_positive = {"tokens": ["Bu", "film"], "values": [0.1, -0.5], "prob": 0.9, "pred_label": 1}
     for source in ("synthetic", "validation"):
         summaries[source] = {}
         for model in ("berturk", "electra"):
             measured, summary = faithfulness.evaluate_records(
-                [("s001", example()), ("s002", short)], source, model,
+                [("s001", example()), ("s002", short), ("s003", one_positive)], source, model,
                 FakeTokenizer(), fake_predict, [1, 2, 6], 2,
             )
             rows.extend(measured)
             summaries[source][model] = summary
-            assert summary["k=1"]["n_examples"] == 1
-            assert summary["k=1"]["n_skipped_insufficient_tokens"] == 1
-            assert summary["k=6"]["n_skipped_insufficient_tokens"] == 2
-            assert summary["k=6"]["comprehensiveness_shap_mean"] is None
-            assert summary["k=6"]["delta_ci95"] == [None, None]
+            for k in (1, 2, 6):
+                assert set(summary[f"k={k}"]) == {"signed", "abs"}
+                for mode in faithfulness.MODES:
+                    branch = summary[f"k={k}"][mode]
+                    assert branch["n_examples"] == (0 if k == 6 else 1 if k == 2 and mode == "signed" else 2)
+                    assert branch["n_skipped_insufficient_tokens"] == (3 if k == 6 else 1)
+                    if mode == "signed":
+                        assert branch["n_skipped_insufficient_positive"] == (1 if k == 2 else 0)
+                    else:
+                        assert "n_skipped_insufficient_positive" not in branch
+                    if k == 6:
+                        assert branch["comprehensiveness_shap_mean"] is None
+                        assert branch["delta_ci95"] == [None, None]
     report = {"config": {"ks": [1, 2, 6], "repeats": 2, "seed": 42}, "summary": summaries}
     csv_stream, json_stream = StringIO(), StringIO()
     faithfulness.write_reports(rows, report, csv_stream, json_stream)
     assert json.loads(json_stream.getvalue()) == report
     reader = csv.DictReader(StringIO(csv_stream.getvalue()))
-    assert reader.fieldnames == faithfulness.FIELDS
+    assert reader.fieldnames == faithfulness.FIELDS == [
+        "source", "model", "id", "k", "mode", "comprehensiveness_shap", "sufficiency_shap",
+        "comprehensiveness_random_mean", "sufficiency_random_mean",
+    ]
     saved = list(reader)
-    assert len(saved) == 8
+    assert len(saved) == 28
+    assert {row["mode"] for row in saved} == {"signed", "abs"}
     assert {(row["source"], row["model"]) for row in saved} == {
         (source, model) for source in summaries for model in summaries[source]
     }
-    assert {row["id"] for row in saved} == {"s001"}
+    assert {row["id"] for row in saved} == {"s001", "s003"}
 
 
-def test_random_baseline_means_match_manual_fixed_class_scores():
+def test_random_baseline_means_match_manual_fixed_class_scores(monkeypatch):
     item, tokenizer = example(), FakeTokenizer()
-    rows, _ = faithfulness.evaluate_example(item, tokenizer, fake_predict, [2], repeats=10)
+    calls, draws = [], []
+
+    def predict(encoded, label):
+        calls.append(encoded)
+        return fake_predict(encoded, label)
+
+    def sample(*args, **kwargs):
+        draws.append((args, kwargs))
+        return random_baseline_masks(*args, **kwargs)
+
+    monkeypatch.setattr(faithfulness, "random_baseline_masks", sample)
+    rows, _ = faithfulness.evaluate_example(item, tokenizer, predict, [2], repeats=10)
+    assert len(calls) == 2 * 10 + 2 * 2
+    assert len(draws) == 1
+    assert [row["mode"] for row in rows] == ["signed", "abs"]
     token_ids = [1, 2, 3, 4, 5]
     masks = random_baseline_masks(5, 2, repeats=10, seed=42)
     comp = [0.9 - (0.2 + sum(value for index, value in enumerate(token_ids) if index not in mask) / 100) for mask in masks]
     suff = [0.9 - (0.2 + sum(token_ids[index] for index in mask) / 100) for mask in masks]
-    assert rows[0]["comprehensiveness_random_mean"] == pytest.approx(sum(comp) / 10)
-    assert rows[0]["sufficiency_random_mean"] == pytest.approx(sum(suff) / 10)
+    for row in rows:
+        assert row["comprehensiveness_random_mean"] == pytest.approx(sum(comp) / 10)
+        assert row["sufficiency_random_mean"] == pytest.approx(sum(suff) / 10)
+    assert rows[0]["comprehensiveness_shap"] == pytest.approx(0.62)
+    assert rows[0]["sufficiency_shap"] == pytest.approx(0.63)
+    assert rows[1]["comprehensiveness_shap"] == pytest.approx(0.61)
+    assert rows[1]["sufficiency_shap"] == pytest.approx(0.64)
+
+
+def test_cli_smoke_output_path():
+    output = faithfulness.PROJECT_ROOT / "outputs"
+    assert faithfulness.resolve_output_paths(max_examples=None) == (
+        output / "faithfulness.csv", output / "faithfulness.json",
+    )
+    assert faithfulness.resolve_output_paths(max_examples=3) == (
+        output / "faithfulness_smoke.csv", output / "faithfulness_smoke.json",
+    )
 
 
 @pytest.mark.parametrize("operation", [

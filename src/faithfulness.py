@@ -10,13 +10,29 @@ def _nonnegative_integer(value: int, name: str) -> None:
         raise ValueError(f"{name} must be a nonnegative integer")
 
 
-def mask_top_k_indices(values: list[float], k: int) -> list[int]:
-    """Return indices of the k largest |value| entries, ties broken by index."""
+def count_positive(values: list[float]) -> int:
+    """Return the number of strictly positive attributions."""
+    return sum(value > 0 for value in values)
+
+
+def mask_top_k_indices(values: list[float], k: int, mode: str = "signed") -> list[int]:
+    """Return top-k indices, breaking ties by ascending index.
+
+    signed selects the largest strictly positive supports for the prediction.
+    abs selects the largest absolute attributions (legacy behavior).
+    """
+    if mode not in ("signed", "abs"):
+        raise ValueError("mode must be 'signed' or 'abs'")
     _nonnegative_integer(k, "k")
     if k > len(values):
         raise ValueError("k must not exceed the number of values")
     if not all(math.isfinite(value) for value in values):
         raise ValueError("Attributions must be finite")
+    if mode == "signed":
+        if count_positive(values) < k:
+            raise ValueError("insufficient positive attributions for signed top-k")
+        positive = [index for index, value in enumerate(values) if value > 0]
+        return sorted(positive, key=lambda index: (-values[index], index))[:k]
     return sorted(range(len(values)), key=lambda index: (-abs(values[index]), index))[:k]
 
 

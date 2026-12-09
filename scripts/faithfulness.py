@@ -20,6 +20,7 @@ if str(PROJECT_ROOT) not in sys.path:
 from src.faithfulness import (
     bootstrap_ci,
     comprehensiveness,
+    count_positive,
     mask_top_k_indices,
     random_baseline_masks,
     sufficiency,
@@ -27,11 +28,32 @@ from src.faithfulness import (
 
 
 FIELDS = [
-    "source", "model", "id", "k", "comprehensiveness_shap", "sufficiency_shap",
+    "source", "model", "id", "k", "mode", "comprehensiveness_shap", "sufficiency_shap",
     "comprehensiveness_random_mean", "sufficiency_random_mean",
 ]
 SEED = 42
+MODES = ("signed", "abs")
 Predict = Callable[[dict[str, list[int]], int], float]
+
+
+def resolve_output_paths(max_examples: int | None) -> tuple[Path, Path]:
+    """Keep limited smoke runs separate from the full evaluation reports."""
+    stem = "faithfulness_smoke" if max_examples is not None else "faithfulness"
+    return tuple(PROJECT_ROOT / "outputs" / f"{stem}.{suffix}" for suffix in ("csv", "json"))
+
+
+def empty_skip_counts(ks: list[int], modes=MODES) -> dict[int, dict[str, dict[str, int]]]:
+    """Allocate independent skip counters for each k and attribution mode."""
+    return {
+        k: {
+            mode: {
+                "n_skipped_insufficient_tokens": 0,
+                **({"n_skipped_insufficient_positive": 0} if mode == "signed" else {}),
+            }
+            for mode in modes
+        }
+        for k in ks
+    }
 
 
 def valid_token_indices(tokens: list[str], tokenizer) -> list[int]:
@@ -79,8 +101,12 @@ def mask_and_predict(
 
 def evaluate_example(
     explanation: dict, tokenizer, predict: Predict, ks: list[int], repeats: int = 10,
-) -> tuple[list[dict], dict[int, int]]:
-    """Measure each k using JSON probability; never recompute the original score."""
+    *, mode: str | None = None,
+) -> tuple[list[dict], dict[int, dict[str, dict[str, int]]]]:
+    """Measure both modes (or one requested mode) with one random baseline per k."""
+    if mode is not None and mode not in MODES:
+        raise ValueError("mode must be 'signed' or 'abs'")
+    modes = MODES if mode is None else (mode,)
     tokens, values = explanation["tokens"], explanation["values"]
     if not isinstance(tokens, list) or not all(isinstance(token, str) for token in tokens):
         raise ValueError("tokens must be a list of strings")
@@ -100,12 +126,21 @@ def evaluate_example(
         raise ValueError("ks and repeats must be positive integers")
     eligible = valid_token_indices(tokens, tokenizer)
     eligible_values = [values[index] for index in eligible]
-    rows, skipped = [], {k: 0 for k in ks}
+    n_positive = count_positive(eligible_values)
+    rows, skipped = [], empty_skip_counts(ks, modes)
     for k in ks:
         if k > len(eligible):
-            skipped[k] += 1
+            for counts in skipped[k].values():
+                counts["n_skipped_insufficient_tokens"] += 1
             continue
-        top = [eligible[index] for index in mask_top_k_indices(eligible_values, k)]
+        active_modes = []
+        for current_mode in modes:
+            if current_mode == "signed" and n_positive < k:
+                skipped[k][current_mode]["n_skipped_insufficient_positive"] += 1
+            else:
+                active_modes.append(current_mode)
+        if not active_modes:
+            continue
 
         def measure(indices):
             return (
@@ -113,23 +148,29 @@ def evaluate_example(
                 sufficiency(p0, mask_and_predict(tokens, indices, tokenizer, predict, pred_label, keep_only=True)),
             )
 
-        comp, suff = measure(top)
         random_scores = [
             measure([eligible[index] for index in mask])
             for mask in random_baseline_masks(len(eligible), k, repeats=repeats, seed=SEED)
         ]
-        rows.append({
-            "k": k, "comprehensiveness_shap": comp, "sufficiency_shap": suff,
+        random_means = {
             "comprehensiveness_random_mean": float(np.mean([score[0] for score in random_scores])),
             "sufficiency_random_mean": float(np.mean([score[1] for score in random_scores])),
-        })
+        }
+        for current_mode in active_modes:
+            top = [eligible[index] for index in mask_top_k_indices(eligible_values, k, mode=current_mode)]
+            comp, suff = measure(top)
+            rows.append({
+                "k": k, "mode": current_mode,
+                "comprehensiveness_shap": comp, "sufficiency_shap": suff,
+                **random_means,
+            })
     return rows, skipped
 
 
 def summarize(rows: list[dict], skipped: int) -> dict:
     """Report raw example means and paired-delta bootstrap intervals only."""
     result = {"n_examples": len(rows), "n_skipped_insufficient_tokens": skipped}
-    for field in FIELDS[4:]:
+    for field in FIELDS[5:]:
         values = [row[field] for row in rows]
         prefix = field if field.endswith("_mean") else f"{field}_mean"
         result[prefix] = float(np.mean(values)) if values else None
@@ -144,14 +185,28 @@ def evaluate_records(
     records: list[tuple[str, dict]], source: str, model: str,
     tokenizer, predict: Predict, ks: list[int], repeats: int,
 ) -> tuple[list[dict], dict]:
-    """Aggregate one source/model independently with per-k skip counts."""
-    rows, skipped = [], {k: 0 for k in ks}
+    """Aggregate one source/model independently with per-k, per-mode skips."""
+    rows, skipped = [], empty_skip_counts(ks)
     for sample_id, explanation in records:
         measured, counts = evaluate_example(explanation, tokenizer, predict, ks, repeats)
         rows.extend({"source": source, "model": model, "id": sample_id, **row} for row in measured)
-        for k, count in counts.items():
-            skipped[k] += count
-    summary = {f"k={k}": summarize([row for row in rows if row["k"] == k], skipped[k]) for k in ks}
+        for k, mode_counts in counts.items():
+            for mode, reasons in mode_counts.items():
+                for reason, count in reasons.items():
+                    skipped[k][mode][reason] += count
+    summary = {
+        f"k={k}": {
+            mode: {
+                **summarize(
+                    [row for row in rows if row["k"] == k and row["mode"] == mode],
+                    skipped[k][mode]["n_skipped_insufficient_tokens"],
+                ),
+                **skipped[k][mode],
+            }
+            for mode in MODES
+        }
+        for k in ks
+    }
     return rows, summary
 
 
@@ -252,10 +307,10 @@ def main(argv=None):
             rows.extend(measured)
             report["summary"][source][model] = summary
         del predict, tokenizer
-    output_dir = PROJECT_ROOT / "outputs"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    with (output_dir / "faithfulness.csv").open("w", encoding="utf-8", newline="") as csv_handle:
-        with (output_dir / "faithfulness.json").open("w", encoding="utf-8") as json_handle:
+    csv_path, json_path = resolve_output_paths(args.max_examples)
+    csv_path.parent.mkdir(parents=True, exist_ok=True)
+    with csv_path.open("w", encoding="utf-8", newline="") as csv_handle:
+        with json_path.open("w", encoding="utf-8") as json_handle:
             write_reports(rows, report, csv_handle, json_handle)
     print(json.dumps(report, ensure_ascii=False, allow_nan=False, indent=2))
 

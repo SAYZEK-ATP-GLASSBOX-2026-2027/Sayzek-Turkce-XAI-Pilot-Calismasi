@@ -1,4 +1,10 @@
 ## 2026-12-09 · Codex · NEEDS_REVIEW
+Yapılan: T007-r1 — yalnızca src/faithfulness.py, scripts/faithfulness.py, tests/test_faithfulness.py ve bu devir notu değiştirildi; varsayılan signed top-k, eski abs modu ve count_positive eklendi.
+Hesap: CSV mode kolonu, JSON'da k/mod bazında ayrı örnek ve atlama sayaçları hazır; signed için yetersiz pozitif katkı atlanır, her k için tek rastgele baz iki modda paylaşılır. --max-examples çıktıları resolve_output_paths üzerinden faithfulness_smoke.{csv,json} yollarına yönlendirilir.
+Doğrulama: Çevrimdışı, bytecode ve pytest önbelleği kapalı tests/test_faithfulness.py: 41 geçti (1,70 sn); AST, make -n faithfulness ve git diff --check başarılı. Elle yazılmış minimal dict, sahte tokenizer/tahminler ve bellek içi CSV/JSON kullanıldı; torch/transformers/shap içe aktarımları testlerde yasaklandı.
+Açık: Gerçek raporlar üretilmedi; outputs/ okunmadı, yazılmadı veya silinmedi. Ağ/kurulum, gerçek model yükleme, SHAP ve tam koşu yapılmadı; Makefile, configs/demo.yaml, src/explain.py ve src/data.py korunmuştur. Claude incelemesi bekleniyor.
+
+## 2026-12-09 · Codex · NEEDS_REVIEW
 Yapılan: T007 — src/faithfulness.py, scripts/faithfulness.py ve tests/test_faithfulness.py eklendi; Makefile'a çevrimdışı faithfulness hedefi, help ve PHONY girdileri eklendi.
 Hesap: JSON prob/pred_label sabit; ham token parçaları tokenizer.mask_token ile değiştirilir, tüm özel token'lar ve boş işaretler seçimden çıkarılır. k geçerli token sayısını aşarsa örnek o k için atlanıp sayılır; kaynak/model/k ayrımı, 10 rastgele tekrar, örnek bazlı eşleştirilmiş delta ve seed=42/1000 bootstrap ile %95 aralıklar hazır; raporlar yalnızca sayısal sonuç içerir.
 Doğrulama: HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 PYTHONDONTWRITEBYTECODE=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_faithfulness.py: 33 geçti (0,99 sn); AST pytest içinde doğrulandı. make -n faithfulness başarılı; elle yazılmış JSON, sahte tokenizer/tahminler ve bellek içi CSV/JSON akışları kullanıldı, gerçek çıkarım bağımlılıklarının içe aktarımı testlerde yasaklandı.
