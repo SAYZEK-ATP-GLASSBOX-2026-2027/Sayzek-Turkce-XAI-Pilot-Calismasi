@@ -7,10 +7,10 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
-.PHONY: setup data fetch smoke train test explain explain-val compare-expl tokenizers demo clean help
+.PHONY: setup data fetch smoke train test explain explain-val compare-expl faithfulness tokenizers demo clean help
 
 help:
-	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | tokenizers | demo | clean"
+	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | faithfulness | tokenizers | demo | clean"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -47,6 +47,10 @@ explain-val:
 
 compare-expl:
 	$(PY) scripts/compare_explanations.py --config $(CONFIG)
+
+faithfulness:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/faithfulness.py --config $(CONFIG)
 
 tokenizers:
 	$(PY) scripts/compare_tokenizers.py --config $(CONFIG)
