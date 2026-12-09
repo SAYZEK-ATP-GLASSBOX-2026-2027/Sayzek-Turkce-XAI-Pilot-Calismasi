@@ -7,10 +7,10 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
-.PHONY: setup data fetch smoke train test explain demo clean help
+.PHONY: setup data fetch smoke train test explain tokenizers demo clean help
 
 help:
-	@echo "Targets: setup | data | fetch | smoke | train | test | explain | demo | clean"
+	@echo "Targets: setup | data | fetch | smoke | train | test | explain | tokenizers | demo | clean"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -40,6 +40,9 @@ test:
 
 explain:
 	$(PY) scripts/explain_synthetic.py --config $(CONFIG)
+
+tokenizers:
+	$(PY) scripts/compare_tokenizers.py --config $(CONFIG)
 
 demo:
 	$(VENV)/bin/streamlit run app/streamlit_app.py -- --config $(CONFIG)

@@ -37,3 +37,9 @@ Codex: AGENTS.md okundu, rol ve sahiplik anlaşıldı.
 Claude: protokol kuruldu. AGENTS.md, CLAUDE.md, tasks/ ve bu dosya oluşturuldu.
 Codex henüz çağrılmadı; ilk görev tasks/ altına yazıldığında başlatılacak.
 Codex(exec): T000 tamam, 2 satır gördüm
+
+## 2026-12-09 · Codex · NEEDS_REVIEW
+Yapılan: T004 — src/tokenizers_compare.py, scripts/compare_tokenizers.py ve tests/test_tokenizers.py eklendi; Makefile'a tokenizers hedefi, help ve PHONY girdileri eklendi. configs/demo.yaml değiştirilmedi.
+Sonuç: Çevrimdışı make tokenizers başarılı; BERTurk/ELECTRA string→id sözlükleri özdeş (32000/32000), XLM-R etkin; outputs/tokenizer_report.json ilk 5 CSV satırını ham ##/▁ parçalarıyla içeriyor.
+Doğrulama: AST, make -n tokenizers, rapor şeması/ilk 5 satır/önek kontrolleri ve git diff --check geçti; çevrimdışı .venv pytest 17 geçti / 1 atlandı (21,68 sn). Ayrıca önbellekten BERTurk–XLM-R sözlük farkı ve yerel dizinden yükleme/tokenizasyon doğrulandı; ağ, kurulum ve make fetch/train/smoke/explain çalıştırılmadı.
+Açık: Görevin istediği hf_cache_has yardımcısı tokenizer yanında ağırlık da aradığından, yalnızca tokenizer dosyaları bulunan XLM-R testi atlanıyor (T004 testleri: 6 geçti / 1 atlandı). Claude, tüm tokenizer testlerinin koşması için tokenizer önbelleğini ayrı denetleyen yardımcıyı değerlendirmeli; tests/conftest.py bu görevde değiştirilmedi, indirme gerekmedi.
