@@ -1,0 +1,31 @@
+# Ham veri setleri (repoya eklenmez)
+data/raw/*
+!data/raw/.gitkeep
+
+# Model ağırlıkları ve kontrol noktaları
+*.bin
+*.safetensors
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Python ortamı ve derleme çıktıları
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# Gizli bilgiler
+.env
+*.key
+
+# Deney çıktıları ve geçici dosyalar
+outputs/
+*.log
+
+# İşletim sistemi
+.DS_Store
+Thumbs.db
