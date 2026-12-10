@@ -1,3 +1,9 @@
+## 2026-12-10 · Codex · NEEDS_REVIEW
+Yapılan: T009 — src/stability_metrics.py, scripts/{explain_stability,compare_stability}.py ve tests/{test_stability_metrics,test_explain_stability}.py eklendi; Makefile'a stability hedefi, help ve PHONY girdileri eklendi.
+Hesap: İlk 20 ortak ID, yerel ince ayarlı model zorunluluğu, JSON'dan devam ve bütçe/metin/model denetimi hazır; model-içi ve modeller-arası üç metrik, hizasız token sayaçları ve null T006 referans alanları CSV/JSON şemasında. --limit veya --smoke üretimi smoke dizinine yönlendirir; karşılaştırma smoke girdisinde varsayılan rapor yolu outputs/explanations_stability_smoke/stability.{csv,json} olur, dışarıdaki önek reddedilir.
+Doğrulama: Çevrimdışı hedef testler 38 geçti; tam pytest 109 geçti / 1 atlandı (27,43 sn). AST, make -n stability ve git diff --check başarılı; kaynak/korunan 214 dosyanın SHA-256 değerleri değişmedi.
+Smoke / açık: Yalnızca --limit 2 --max-evals-high 50 --smoke çalıştı; iki model × v001,v002 için 4 JSON outputs/explanations_stability_smoke/ altında. Ana outputs/explanations_stability/ oluşmadı; gerçek karşılaştırma raporu ve tam koşu üretilmedi. Ağ/indirme/kurulum yapılmadı; tam koşu insana, inceleme Claude'a bırakıldı.
+
 ## 2026-12-09 · Codex · NEEDS_REVIEW
 Yapılan: T007-r1 — yalnızca src/faithfulness.py, scripts/faithfulness.py, tests/test_faithfulness.py ve bu devir notu değiştirildi; varsayılan signed top-k, eski abs modu ve count_positive eklendi.
 Hesap: CSV mode kolonu, JSON'da k/mod bazında ayrı örnek ve atlama sayaçları hazır; signed için yetersiz pozitif katkı atlanır, her k için tek rastgele baz iki modda paylaşılır. --max-examples çıktıları resolve_output_paths üzerinden faithfulness_smoke.{csv,json} yollarına yönlendirilir.
