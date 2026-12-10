@@ -4,6 +4,7 @@ import ast
 import builtins
 import csv
 from io import StringIO
+from itertools import tee
 import json
 from pathlib import Path
 
@@ -307,6 +308,89 @@ def test_random_baseline_means_match_manual_fixed_class_scores(monkeypatch):
     assert rows[0]["sufficiency_shap"] == pytest.approx(0.63)
     assert rows[1]["comprehensiveness_shap"] == pytest.approx(0.61)
     assert rows[1]["sufficiency_shap"] == pytest.approx(0.64)
+
+
+def test_random_pool_matches_shap_pool(monkeypatch):
+    item, tokenizer = example(), FakeTokenizer()
+    eligible = faithfulness.valid_token_indices(item["tokens"], tokenizer)
+    sampled, shap_inputs, masked = [], [], []
+
+    def sample(n_tokens, k, **kwargs):
+        assert n_tokens == len(eligible)
+        measured, observed = tee(random_baseline_masks(n_tokens, k, **kwargs))
+        sampled.extend([eligible[index] for index in mask] for mask in observed)
+        return measured
+
+    def select(values, k, mode):
+        shap_inputs.append(values)
+        return mask_top_k_indices(values, k, mode)
+
+    original_mask = faithfulness.mask_and_predict
+
+    def mask(tokens, indices, *args, **kwargs):
+        masked.append(list(indices))
+        return original_mask(tokens, indices, *args, **kwargs)
+
+    monkeypatch.setattr(faithfulness, "random_baseline_masks", sample)
+    monkeypatch.setattr(faithfulness, "mask_top_k_indices", select)
+    monkeypatch.setattr(faithfulness, "mask_and_predict", mask)
+    rows, _ = faithfulness.evaluate_example(item, tokenizer, fake_predict, [1, 2, 3], repeats=20)
+    assert len(rows) == 6 and len(sampled) == 60
+    assert shap_inputs == [[item["values"][index] for index in eligible]] * 6
+    for indices in sampled + masked:
+        assert set(indices).issubset(eligible)
+        assert all(item["tokens"][index] not in tokenizer.all_special_tokens for index in indices)
+    assert set(index for indices in sampled for index in indices) == set(eligible)
+
+
+def test_shap_and_random_use_same_mask_and_predict(monkeypatch):
+    calls = []
+    item, tokenizer = example(), FakeTokenizer()
+    eligible = faithfulness.valid_token_indices(item["tokens"], tokenizer)
+    repeats = 4
+
+    def mask(tokens, indices, passed_tokenizer, predict, pred_label, *, keep_only=False):
+        assert tokens == item["tokens"] and passed_tokenizer is tokenizer
+        assert predict is fake_predict and pred_label == item["pred_label"]
+        calls.append((list(indices), keep_only))
+        return 0.4
+
+    monkeypatch.setattr(faithfulness, "mask_and_predict", mask)
+    rows, _ = faithfulness.evaluate_example(item, tokenizer, fake_predict, [1, 2, 3], repeats=repeats)
+    assert len(rows) == 6
+    offset = 0
+    for k in (1, 2, 3):
+        random = [[eligible[index] for index in draw]
+                  for draw in random_baseline_masks(len(eligible), k, repeats=repeats)]
+        shap = [[eligible[index] for index in mask_top_k_indices(
+            [item["values"][index] for index in eligible], k, mode,
+        )] for mode in faithfulness.MODES]
+        expected = [(indices, keep) for indices in random + shap for keep in (False, True)]
+        assert calls[offset:offset + len(expected)] == expected
+        offset += len(expected)
+    assert len(calls) == offset == 3 * (2 * repeats + 2 * len(faithfulness.MODES))
+
+
+def test_random_baseline_excludes_special_tokens_explicitly(monkeypatch):
+    tokens = ["[CLS]", "Bu", "[PAD]", "film", "[SEP]", "##i", "[MASK]", "beğendim", "[UNK]", "."]
+    tokenizer = FakeTokenizer()
+    eligible = faithfulness.valid_token_indices(tokens, tokenizer)
+    assert eligible == [1, 3, 5, 7, 9]
+    calls = []
+
+    def mask(tokens, indices, *args, **kwargs):
+        calls.append(list(indices))
+        return 0.5
+
+    monkeypatch.setattr(faithfulness, "mask_and_predict", mask)
+    item = {"tokens": tokens, "values": [1.0] * len(tokens), "prob": 0.8, "pred_label": 1}
+    for seed in (0, 42, 99):
+        monkeypatch.setattr(faithfulness, "SEED", seed)
+        faithfulness.evaluate_example(item, tokenizer, fake_predict, [1, 3, 5], repeats=30, mode="abs")
+    assert calls
+    for indices in calls:
+        assert set(indices).isdisjoint({0, 2, 4, 6, 8})
+        assert all(tokens[index] not in tokenizer.all_special_tokens for index in indices)
 
 
 def test_cli_smoke_output_path():
