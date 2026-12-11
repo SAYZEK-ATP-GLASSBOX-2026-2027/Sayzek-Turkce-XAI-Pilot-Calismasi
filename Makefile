@@ -8,9 +8,11 @@ PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
 .PHONY: setup data fetch smoke train test explain explain-val compare-expl stability stability-reference faithfulness faithfulness-suff tokenizers demo clean help explain-lime explain-attn explain-lime-stability faithfulness-methods method-compare
+.PHONY: faithfulness-v2 faithfulness-suff-v2 faithfulness-compare-v1-v2
 
 help:
 	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | stability | stability-reference | faithfulness | faithfulness-suff | tokenizers | demo | clean | explain-lime | explain-attn | explain-lime-stability | faithfulness-methods | method-compare"
+	@echo "         faithfulness-v2 | faithfulness-suff-v2 | faithfulness-compare-v1-v2"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -87,6 +89,16 @@ faithfulness-methods:
 
 method-compare:
 	$(PY) scripts/method_comparison.py --config $(CONFIG)
+
+faithfulness-v2:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/faithfulness_v2.py --config $(CONFIG)
+
+faithfulness-suff-v2:
+	$(PY) scripts/faithfulness_suff_delta_v2.py
+
+faithfulness-compare-v1-v2:
+	$(PY) scripts/faithfulness_compare_v1_v2.py
 
 clean:
 	rm -rf outputs/* $(VENV) .pytest_cache __pycache__
