@@ -7,10 +7,10 @@ PY     := $(VENV)/bin/python
 PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
-.PHONY: setup data fetch smoke train test explain explain-val compare-expl stability stability-reference faithfulness faithfulness-suff tokenizers demo clean help
+.PHONY: setup data fetch smoke train test explain explain-val compare-expl stability stability-reference faithfulness faithfulness-suff tokenizers demo clean help explain-lime explain-attn explain-lime-stability faithfulness-methods method-compare
 
 help:
-	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | stability | stability-reference | faithfulness | faithfulness-suff | tokenizers | demo | clean"
+	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | stability | stability-reference | faithfulness | faithfulness-suff | tokenizers | demo | clean | explain-lime | explain-attn | explain-lime-stability | faithfulness-methods | method-compare"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -68,6 +68,25 @@ tokenizers:
 
 demo:
 	$(VENV)/bin/streamlit run app/streamlit_app.py -- --config $(CONFIG)
+
+explain-lime:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/explain_lime.py --config $(CONFIG)
+
+explain-attn:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/explain_attention.py --config $(CONFIG)
+
+explain-lime-stability:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/explain_lime_stability.py --config $(CONFIG)
+
+faithfulness-methods:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/faithfulness_methods.py --config $(CONFIG)
+
+method-compare:
+	$(PY) scripts/method_comparison.py --config $(CONFIG)
 
 clean:
 	rm -rf outputs/* $(VENV) .pytest_cache __pycache__

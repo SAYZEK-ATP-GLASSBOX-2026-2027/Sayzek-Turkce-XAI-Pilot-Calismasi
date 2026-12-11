@@ -14,3 +14,5 @@ pyyaml>=6.0.2,<6.1
 streamlit>=1.38,<1.40
 matplotlib>=3.9,<3.10
 pytest>=8.3,<9.0
+lime==0.2.0.1
+tifffile<2025  # Avoid tifffile >=2025 which drops numpy 1.x; needed for lime's scikit-image transitive dep.

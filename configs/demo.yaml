@@ -66,6 +66,18 @@ explain:
   target_class: predicted  # one of: predicted, 0, 1
   output_dir: outputs/explanations
 
+lime:
+  # 1000 samples balances variance with laptop runtime (~10-20 min per model).
+  num_samples: 1000
+  random_state: 42
+  stability_seeds: [42, 43]
+  batch_size: 32
+
+attention:
+  # Required: sdpa/flash-attn implementations do not return attention tensors.
+  implementation: eager
+  variants: [cls_last, rollout]
+
 app:
   title: "Konu 31 — Turkce Duygu Analizi ve Aciklanabilirlik"
   port: 8501
