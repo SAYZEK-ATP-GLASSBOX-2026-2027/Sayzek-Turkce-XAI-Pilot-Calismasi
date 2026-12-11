@@ -1,3 +1,7 @@
+## 2026-12-11 · Claude · DECK · DONE
+Yapılan: docs/presentation/build_deck.py — 10 slayt 16:9 PPTX üretici; tüm sayılar outputs/ dosyalarından okunur, elle yazılmaz. Sayı doğrulaması: 32 assert ±0.001 toleransla geçti (BERTurk/ELECTRA acc, F1, Wilson GA; sentetik 28/30 ve 27/30; uyum 97/100 + Spearman/Jaccard/top-1; stabilite 4 karşılaştırma; sadakat validation signed delta_mean + CI95 6 kayıt). python-pptx 1.0.2 yalnızca .venv'e kuruldu (requirements.txt dokunulmadı). soffice bulunamadı → PDF ve slayt PNG render edilemedi; metin boyutları başlık 40-44pt, gövde 18-24pt tutuldu, taşma otomatik doğrulanamadı — insan gözle kontrol etmeli.
+Çıktı: docs/presentation/SAYZEK_Konu31_Demo_Sunumu.pptx (67 KB). docs/presentation/screens/ boş olduğundan slayt 5 görsel yer tutucusu eklenmedi.
+
 ## 2026-12-10 · Codex · AUDIT · hata=YOK · NEEDS_REVIEW
 Bulgu: A — Rastgele havuzda özel token sızıntısı bulunmadı; örnekleme [0, len(eligible)) aralığında, rastgele ve SHAP seçimleri aynı eligible listesine haritalanıyor. A uygulama kodu değiştirilmedi; istenen üç regresyon testi tests/test_faithfulness.py içine eklendi.
 Kanıt: src/faithfulness.py:49-60 örnekleme; scripts/faithfulness.py:59-62 all_special_tokens filtresi, :127-128 ortak havuz, :145-153 ve :159-161 iki seçimin aynı mask_and_predict üzerinden comprehensiveness/sufficiency hesabı.
