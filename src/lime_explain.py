@@ -1,10 +1,10 @@
-"""Fit a LIME surrogate over the existing SHAP token masking protocol."""
+"""Fit a LIME surrogate by masking actual model subword positions."""
 
 import numpy as np
 from lime.lime_base import LimeBase
 from sklearn.metrics import pairwise_distances
 
-from scripts.faithfulness import mask_and_predict, valid_token_indices
+from src import mask_eval
 from src.token_alignment import align_scores_to_shap, shap_to_model_index
 
 
@@ -37,7 +37,7 @@ def explain_lime(
     if type(num_samples) is not int or num_samples < 2:
         raise ValueError("num_samples must be at least 2")
     # Validate the token container before encoding or fitting.
-    shap_to_model_index(shap_tokens)
+    mapping = shap_to_model_index(shap_tokens)
     tokenizer = getattr(predict_batch, "tokenizer", None)
     id2label = getattr(predict_batch, "id2label", None)
     if tokenizer is None or id2label is None:
@@ -50,22 +50,26 @@ def explain_lime(
     batch_size = getattr(predict_batch, "batch_size", 32)
     if type(batch_size) is not int or batch_size < 1:
         raise ValueError("batch_size must be positive")
-    eligible = valid_token_indices(shap_tokens, tokenizer)
+    pieces = tokenizer.tokenize(text)
+    if sum(position is not None for position in mapping) != len(pieces):
+        raise mask_eval.AlignmentError("SHAP and model subword counts mismatch")
+    model_ids = list(tokenizer(text, add_special_tokens=True, truncation=False)["input_ids"])
+    if (len(model_ids) != len(pieces) + 2 or model_ids[0] != tokenizer.cls_token_id
+            or model_ids[-1] != tokenizer.sep_token_id):
+        raise mask_eval.AlignmentError("Tokenizer input differs from CLS/subwords/SEP layout")
+    special = set(tokenizer.all_special_tokens)
+    eligible = [index for index, piece in enumerate(pieces) if piece not in special
+                and model_ids[index + 1] not in tokenizer.all_special_ids]
     data = perturbations(len(eligible), num_samples, random_state)
     labels = []
     for start in range(0, num_samples, batch_size):
         encoded_batch = []
 
-        def collect(encoded, label):
-            # Reuse the exact shared encoder without performing scalar forwards.
-            # Its finite return value is discarded; real probabilities follow
-            # in a single batched model call below.
-            encoded_batch.append(encoded)
-            return 0.5
-
         for row in data[start:start + batch_size]:
             masked = [eligible[index] for index in np.flatnonzero(row == 0)]
-            mask_and_predict(shap_tokens, masked, tokenizer, collect, pred_label)
+            encoded_batch.append(mask_eval.mask_at_positions(
+                model_ids, masked, tokenizer, keep_only=False,
+            ))
         probabilities = np.asarray(predict_batch(encoded_batch), dtype=float)
         if (probabilities.shape != (len(encoded_batch), 2)
                 or not np.isfinite(probabilities).all()
@@ -74,7 +78,7 @@ def explain_lime(
             raise ValueError("predict_batch must return finite N x 2 probabilities")
         labels.extend(probabilities)
     labels = np.asarray(labels)
-    coefficients = np.zeros(len(shap_tokens), dtype=float)
+    coefficients = np.zeros(len(pieces), dtype=float)
     if eligible:
         distances = pairwise_distances(data, data[:1], metric="cosine").ravel()
         width = np.sqrt(len(eligible)) * 0.75
@@ -85,13 +89,12 @@ def explain_lime(
         )
         for feature, weight in weights:
             coefficients[eligible[feature]] = float(weight)
-    values = align_scores_to_shap(
-        shap_tokens, [coefficients[index] for index, token in enumerate(shap_tokens) if token.strip()],
-    )
+    values = align_scores_to_shap(shap_tokens, coefficients)
     return {
         "model_source": str(model_source), "text": text, "tokens": list(shap_tokens),
         "values": values, "pred_label": pred_label,
         "pred_label_name": str(id2label.get(pred_label, id2label.get(str(pred_label), pred_label))),
         "prob": float(labels[0, pred_label]), "target": "predicted", "method": "lime",
         "num_samples": num_samples, "random_state": random_state,
+        "perturbation_space": "model_subword",
     }

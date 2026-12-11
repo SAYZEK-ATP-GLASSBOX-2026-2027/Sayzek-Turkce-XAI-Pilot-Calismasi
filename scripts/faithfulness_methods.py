@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.deprecation import enforce_legacy_opt_in
 from scripts.faithfulness import empty_skip_counts, evaluate_example, valid_token_indices
 from src.explanation_runtime import LocalPredictor, METHODS, MODEL_KEYS, explanation_directory, read_sources
 from src.faithfulness import bootstrap_ci, count_positive
@@ -164,7 +165,9 @@ def compute(config: dict, *, root=PROJECT_ROOT, models=MODEL_KEYS, source="both"
 
 
 def main(argv=None):
+    enforce_legacy_opt_in("faithfulness_methods.py", sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force-legacy", action="store_true", help="Allow deprecated masking")
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/demo.yaml")
     parser.add_argument("--models", default=",".join(MODEL_KEYS))
     parser.add_argument("--source", choices=("synthetic", "validation", "both"), default="both")

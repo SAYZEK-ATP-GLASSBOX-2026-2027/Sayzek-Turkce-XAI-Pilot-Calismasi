@@ -445,7 +445,7 @@ def test_invalid_explanation_is_rejected(updates):
 ])
 def test_cli_rejects_invalid_arguments_before_io(args):
     with pytest.raises(SystemExit) as error:
-        faithfulness.main(args)
+        faithfulness.main(["--force-legacy", *args])
     assert error.value.code == 2
 
 

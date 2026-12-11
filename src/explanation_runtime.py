@@ -153,6 +153,7 @@ def parse_config_models(parser, args):
 def run_lime(args, config, keys, *, stability=False):
     """Generate LIME explanations with one loaded classifier per model."""
     from src.lime_explain import explain_lime
+    from src.mask_eval import AlignmentError
 
     samples = args.num_samples if args.num_samples is not None else config["lime"]["num_samples"]
     smoke = args.smoke or args.limit is not None
@@ -183,14 +184,19 @@ def run_lime(args, config, keys, *, stability=False):
                 path = output / key / str(seed) / f"{sample_id}.json" if stability else output / key / f"{sample_id}.json"
                 guard_output(path, PROJECT_ROOT)
                 expected = {"model_source": source_path, "method": "lime", "num_samples": samples,
-                            "random_state": seed, "source": source, "id": sample_id}
+                            "random_state": seed, "source": source, "id": sample_id,
+                            "perturbation_space": "model_subword"}
                 if cached_explanation(path, record, expected):
                     print(f"[{key}/{seed}] {sample_id} (cached)", flush=True)
                     continue
                 if predictor is None:
                     predictor = LocalPredictor(Path(source_path), config["lime"]["batch_size"])
-                explanation = explain_lime(record["text"], record["tokens"], source_path, predictor,
-                                           record["pred_label"], samples, seed)
+                try:
+                    explanation = explain_lime(record["text"], record["tokens"], source_path, predictor,
+                                               record["pred_label"], samples, seed)
+                except AlignmentError as error:
+                    print(f"[{key}/{seed}] {sample_id} skipped alignment: {error}", flush=True)
+                    continue
                 save_explanation(path, explanation, record, sample_id, source,
                                  smoke_root=output if smoke else None)
                 print(f"[{key}/{seed}] {sample_id} samples={samples}", flush=True)

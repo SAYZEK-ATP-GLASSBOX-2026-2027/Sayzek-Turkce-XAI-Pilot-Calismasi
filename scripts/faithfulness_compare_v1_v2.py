@@ -19,7 +19,8 @@ from scripts.faithfulness_v2 import new_output_paths
 
 
 FIELDS = ["source", "model", "k", "mode", "metric", "v1_mean", "v1_ci_lo", "v1_ci_hi",
-          "v2_mean", "v2_ci_lo", "v2_ci_hi", "sign_changed", "ci_covers_zero_v1", "ci_covers_zero_v2"]
+          "v2_mean", "v2_ci_lo", "v2_ci_hi", "v2_n_skipped_alignment",
+          "sign_changed", "ci_covers_zero_v1", "ci_covers_zero_v2"]
 
 
 def compare(v1, v2, v1_suff):
@@ -28,6 +29,8 @@ def compare(v1, v2, v1_suff):
     for source, methods in sorted(v2["summary"].items()):
         for model, by_k in sorted(methods.get("shap", {}).items()):
             for k, modes in sorted(by_k.items()):
+                if k == "n_skipped_alignment":
+                    continue
                 for mode, current in sorted(modes.items()):
                     old = v1["summary"][source][model][k][mode]
                     for metric in ("comprehensiveness_delta", "sufficiency_delta"):
@@ -55,6 +58,8 @@ def compare(v1, v2, v1_suff):
                             "mode": mode, "metric": metric,
                             "v1_mean": old_mean, "v1_ci_lo": old_ci[0], "v1_ci_hi": old_ci[1],
                             "v2_mean": new_mean, "v2_ci_lo": new_ci[0], "v2_ci_hi": new_ci[1],
+                            "v2_n_skipped_alignment": by_k.get(
+                                "n_skipped_alignment", current.get("n_skipped_alignment", 0)),
                             "sign_changed": None if old_mean is None or new_mean is None
                             else sign(old_mean) != sign(new_mean),
                             "ci_covers_zero_v1": covers_zero(old_ci), "ci_covers_zero_v2": covers_zero(new_ci),

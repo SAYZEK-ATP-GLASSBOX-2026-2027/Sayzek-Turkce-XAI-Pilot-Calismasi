@@ -64,6 +64,7 @@ def evaluate_records(records, source, model, tokenizer, predict, ks, repeats,
     """Aggregate one source/method/model, counting alignment failures per k/mode."""
     modes = method_modes(method, modes)
     rows, skipped = [], empty_skip_counts(ks, modes)
+    n_skipped_alignment = 0
     for sample_id, record in records:
         label = record["pred_label"]
         if record.get("target", "predicted") not in ("predicted", label):
@@ -76,6 +77,7 @@ def evaluate_records(records, source, model, tokenizer, predict, ks, repeats,
                 tokenizer, lambda encoded: predict(encoded, label), ks, repeats, modes=modes,
             )
         except AlignmentError:
+            n_skipped_alignment += 1
             measured, counts = [], empty_skip_counts(ks, modes)
             for mode_counts in counts.values():
                 for reasons in mode_counts.values():
@@ -86,9 +88,9 @@ def evaluate_records(records, source, model, tokenizer, predict, ks, repeats,
             for mode, reasons in mode_counts.items():
                 for reason, count in reasons.items():
                     skipped[k][mode][reason] += count
-    return rows, {f"k={k}": {mode: summarize(
+    return rows, {"n_skipped_alignment": n_skipped_alignment, **{f"k={k}": {mode: summarize(
         [row for row in rows if row["k"] == k and row["mode"] == mode], skipped[k][mode],
-    ) for mode in modes} for k in ks}
+    ) for mode in modes} for k in ks}}
 
 
 def main(argv=None, *, base_dir=None):

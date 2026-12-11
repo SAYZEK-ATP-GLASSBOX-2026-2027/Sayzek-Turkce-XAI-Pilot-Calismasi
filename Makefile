@@ -8,11 +8,12 @@ PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
 .PHONY: setup data fetch smoke train test explain explain-val compare-expl stability stability-reference faithfulness faithfulness-suff tokenizers demo clean help explain-lime explain-attn explain-lime-stability faithfulness-methods method-compare
-.PHONY: faithfulness-v2 faithfulness-suff-v2 faithfulness-compare-v1-v2
+.PHONY: faithfulness-v2 faithfulness-suff-v2 faithfulness-compare-v1-v2 method-compare-v2
 
 help:
 	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | stability | stability-reference | faithfulness | faithfulness-suff | tokenizers | demo | clean | explain-lime | explain-attn | explain-lime-stability | faithfulness-methods | method-compare"
-	@echo "         faithfulness-v2 | faithfulness-suff-v2 | faithfulness-compare-v1-v2"
+	@echo "         faithfulness-v2 | faithfulness-suff-v2 | faithfulness-compare-v1-v2 | method-compare-v2"
+	@echo "Legacy targets require FORCE_LEGACY=1: faithfulness | faithfulness-methods | faithfulness-suff | method-compare"
 
 setup:
 	$(PYTHON) -m venv $(VENV)
@@ -99,6 +100,9 @@ faithfulness-suff-v2:
 
 faithfulness-compare-v1-v2:
 	$(PY) scripts/faithfulness_compare_v1_v2.py
+
+method-compare-v2:
+	$(PY) scripts/method_comparison_v2.py --config $(CONFIG)
 
 clean:
 	rm -rf outputs/* $(VENV) .pytest_cache __pycache__

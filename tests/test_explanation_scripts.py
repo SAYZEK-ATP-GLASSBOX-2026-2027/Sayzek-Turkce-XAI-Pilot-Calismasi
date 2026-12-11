@@ -58,6 +58,7 @@ def test_lime_limit_smoke_resume_and_run_parameter_validation(cli_data, monkeypa
     path = root / "outputs/explanations_lime_smoke/berturk/v001.json"
     record = json.loads(path.read_text())
     assert record["num_samples"] == 50 and record["random_state"] == 42
+    assert record["perturbation_space"] == "model_subword"
     assert record["gold"] == 1 and record["source"] == "validation"
     assert not (root / "outputs/explanations_lime").exists()
     assert not path.with_name("v002.json").exists()
@@ -67,6 +68,35 @@ def test_lime_limit_smoke_resume_and_run_parameter_validation(cli_data, monkeypa
     args[args.index("50")] = "60"
     with pytest.raises(ValueError, match="Saved explanation differs"):
         explain_lime.main(args)
+
+
+def test_lime_refuses_legacy_cached_perturbations(cli_data, monkeypatch):
+    root, config = cli_data
+    monkeypatch.setattr(runtime, "LocalPredictor", lambda *args: FakePredictor())
+    args = ["--config", str(config), "--models", "berturk", "--source", "validation",
+            "--num-samples", "10", "--limit", "1"]
+    explain_lime.main(args)
+    path = root / "outputs/explanations_lime_smoke/berturk/v001.json"
+    record = json.loads(path.read_text())
+    record.pop("perturbation_space")
+    path.write_text(json.dumps(record))
+    before = path.read_bytes()
+    with pytest.raises(ValueError, match="Saved explanation differs"):
+        explain_lime.main(args)
+    assert path.read_bytes() == before
+
+
+def test_lime_cli_skips_alignment_failure_without_writing(cli_data, monkeypatch, capsys):
+    root, config = cli_data
+    monkeypatch.setattr(runtime, "LocalPredictor", lambda *args: FakePredictor())
+    path = root / "outputs/explanations_val/berturk/v001.json"
+    record = json.loads(path.read_text())
+    record["tokens"] = ["", "iyi", ""]
+    path.write_text(json.dumps(record))
+    explain_lime.main(["--config", str(config), "--models", "berturk", "--source", "validation",
+                       "--num-samples", "10", "--limit", "1"])
+    assert "skipped alignment" in capsys.readouterr().out
+    assert not (root / "outputs/explanations_lime_smoke").exists()
 
 
 def test_stability_two_seeds_reuses_model_and_isolates_smoke(cli_data, monkeypatch):

@@ -49,7 +49,10 @@ def test_alignment_failure_increments_every_counter_and_retains_valid_examples(b
     rows, summary = v2.evaluate_records([("bad", bad_record), ("good", example())],
                                         "synthetic", "berturk", FakeTokenizer(), fake_predict, [1, 5], 1)
     assert {row["id"] for row in rows} == {"good"}
+    assert summary["n_skipped_alignment"] == 1
     for k, modes in summary.items():
+        if k == "n_skipped_alignment":
+            continue
         for mode, stats in modes.items():
             assert stats["n_skipped_alignment"] == 1
             assert stats["n_skipped_insufficient_tokens"] == (1 if k == "k=5" else 0)
@@ -158,7 +161,8 @@ def test_comparison_uses_saved_paired_intervals_and_only_shap(tmp_path):
         "delta_mean": 0.1, "delta_ci95": [-0.1, 0.3]}}}}}}
     current = {"comprehensiveness_delta_mean": -0.2, "comprehensiveness_delta_ci95": [-0.3, -0.1],
                "sufficiency_delta_mean": 0.0, "sufficiency_delta_ci95": [0.0, 0.0]}
-    new = {"summary": {"synthetic": {"shap": {"berturk": {"k=1": {"abs": current}}},
+    new = {"summary": {"synthetic": {"shap": {"berturk": {"n_skipped_alignment": 3,
+                                                         "k=1": {"abs": current}}},
                                       "lime": {"ignored": {}}}}}
     old_suff = {"groups": {"synthetic|berturk|k=1|abs": {
         "delta_suff_mean": -0.1, "delta_suff_ci95": [-0.2, -0.01]}}}
@@ -170,6 +174,7 @@ def test_comparison_uses_saved_paired_intervals_and_only_shap(tmp_path):
     report = comparison.main([], base_dir=tmp_path)
     assert len(report["rows"]) == 2
     comp, sufficient = report["rows"]
+    assert all(row["v2_n_skipped_alignment"] == 3 for row in report["rows"])
     assert comp["sign_changed"] and comp["ci_covers_zero_v1"] and not comp["ci_covers_zero_v2"]
     assert sufficient["sign_changed"] and not sufficient["ci_covers_zero_v1"]
     assert sufficient["ci_covers_zero_v2"]

@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.deprecation import enforce_legacy_opt_in
 from src.explanation_runtime import METHODS, MODEL_KEYS, explanation_directory
 from src.output_guards import guard_output, guard_smoke_output
 from src.stability_metrics import jaccard_top_k, spearman_abs, top1_same
@@ -123,7 +124,9 @@ def compute(root: Path = PROJECT_ROOT, *, models=MODEL_KEYS, limit=None, out_pre
 
 
 def main(argv=None):
+    enforce_legacy_opt_in("method_comparison.py", sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force-legacy", action="store_true", help="Allow deprecated masking")
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/demo.yaml")
     parser.add_argument("--models", default=",".join(MODEL_KEYS))
     parser.add_argument("--limit", type=int)
