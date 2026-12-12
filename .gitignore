@@ -26,6 +26,9 @@ __pycache__/
 outputs/
 *.log
 
+# Claude düzenleyici durumu
+.claude/
+
 # İşletim sistemi
 .DS_Store
 Thumbs.db

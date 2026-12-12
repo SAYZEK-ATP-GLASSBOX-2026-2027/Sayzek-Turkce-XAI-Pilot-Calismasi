@@ -41,6 +41,7 @@ def test_cli_writes_both_outputs(tmp_path):
     source, csv_out, json_out = [tmp_path / name for name in ("faithfulness.csv", "delta.csv", "delta.json")]
     source.write_text(CSV, encoding="utf-8")
     report = delta.main([
+        "--force-legacy",
         "--input", str(source), "--csv-out", str(csv_out), "--json-out", str(json_out),
         "--seed", "7", "--bootstrap-repeats", "37",
     ])
@@ -89,5 +90,5 @@ def test_cli_rejects_overlapping_paths_and_invalid_repeats(tmp_path):
     path = str(tmp_path / "same.csv")
     for arguments in (["--input", path, "--csv-out", path], ["--bootstrap-repeats", "0"]):
         with pytest.raises(SystemExit) as error:
-            delta.main(arguments)
+            delta.main(["--force-legacy", *arguments])
         assert error.value.code == 2

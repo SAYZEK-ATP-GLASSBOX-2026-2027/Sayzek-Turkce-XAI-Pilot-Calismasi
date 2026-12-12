@@ -17,6 +17,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.deprecation import enforce_legacy_opt_in
 from src.faithfulness import (
     bootstrap_ci,
     comprehensiveness,
@@ -273,7 +274,9 @@ def write_reports(rows: list[dict], report: dict, csv_handle, json_handle) -> No
 
 
 def main(argv=None):
+    enforce_legacy_opt_in("faithfulness.py", sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force-legacy", action="store_true", help="Allow deprecated masking")
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/demo.yaml")
     parser.add_argument("--source", choices=("synthetic", "validation", "both"), default="both")
     parser.add_argument("--ks", default="1,2,3")

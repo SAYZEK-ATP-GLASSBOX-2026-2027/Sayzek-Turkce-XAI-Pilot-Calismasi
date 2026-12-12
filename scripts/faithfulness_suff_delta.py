@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.deprecation import enforce_legacy_opt_in
 from src.faithfulness import bootstrap_ci
 
 
@@ -67,7 +68,9 @@ def summarize(groups: dict[GroupKey, list[float]], *, repeats: int = 1000, seed:
 
 
 def main(argv=None):
+    enforce_legacy_opt_in("faithfulness_suff_delta.py", sys.argv[1:] if argv is None else argv)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--force-legacy", action="store_true", help="Allow deprecated masking")
     parser.add_argument("--input", type=Path, default=PROJECT_ROOT / "outputs/faithfulness.csv")
     parser.add_argument("--json-out", type=Path, default=PROJECT_ROOT / "outputs/faithfulness_suff_delta.json")
     parser.add_argument("--csv-out", type=Path, default=PROJECT_ROOT / "outputs/faithfulness_suff_delta.csv")
