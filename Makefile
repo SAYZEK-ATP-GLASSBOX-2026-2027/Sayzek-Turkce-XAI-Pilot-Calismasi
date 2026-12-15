@@ -8,11 +8,11 @@ PIP    := $(VENV)/bin/pip
 CONFIG ?= configs/demo.yaml
 
 .PHONY: setup data fetch smoke train test explain explain-val compare-expl stability stability-reference faithfulness faithfulness-suff tokenizers demo clean help explain-lime explain-attn explain-lime-stability faithfulness-methods method-compare
-.PHONY: faithfulness-v2 faithfulness-suff-v2 faithfulness-compare-v1-v2 method-compare-v2
+.PHONY: faithfulness-v2 faithfulness-suff-v2 faithfulness-compare-v1-v2 method-compare-v2 eval-external
 
 help:
 	@echo "Targets: setup | data | fetch | smoke | train | test | explain | explain-val | compare-expl | stability | stability-reference | faithfulness | faithfulness-suff | tokenizers | demo | clean | explain-lime | explain-attn | explain-lime-stability | faithfulness-methods | method-compare"
-	@echo "         faithfulness-v2 | faithfulness-suff-v2 | faithfulness-compare-v1-v2 | method-compare-v2"
+	@echo "         faithfulness-v2 | faithfulness-suff-v2 | faithfulness-compare-v1-v2 | method-compare-v2 | eval-external"
 	@echo "Legacy targets require FORCE_LEGACY=1: faithfulness | faithfulness-methods | faithfulness-suff | method-compare"
 
 setup:
@@ -103,6 +103,10 @@ faithfulness-compare-v1-v2:
 
 method-compare-v2:
 	$(PY) scripts/method_comparison_v2.py --config $(CONFIG)
+
+eval-external:
+	HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 \
+	  $(PY) scripts/eval_external.py --config $(CONFIG)
 
 clean:
 	rm -rf outputs/* $(VENV) .pytest_cache __pycache__

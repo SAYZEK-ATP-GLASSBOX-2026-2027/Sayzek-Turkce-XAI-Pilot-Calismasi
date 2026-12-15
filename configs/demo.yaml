@@ -79,5 +79,21 @@ attention:
   variants: [cls_last, rollout]
 
 app:
-  title: "Konu 31 — Turkce Duygu Analizi ve Aciklanabilirlik"
+  title: "GlassBox — Türkçe Duygu Analizi ve Açıklanabilirlik"
   port: 8501
+
+external_validation:
+  path: data/raw/movie_test_balanced_900.csv
+  text_column: text
+  label_column: label
+  # Positive/Negative form the n=600 binary evaluation set; Notr (n=300) is
+  # reported separately via confidence/entropy diagnostics.
+  allowed_source_labels: [Negative, Notr, Positive]
+  keep_labels: [Positive, Negative]
+  neutral_label: Notr
+  label_map:
+    Negative: 0
+    Positive: 1
+  max_lengths: [64, 512]
+  batch_size: 32
+  output_dir: outputs/external_validation
