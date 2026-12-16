@@ -12,6 +12,7 @@ numpy>=1.26.4,<2.0
 pandas>=2.2,<2.3
 pyyaml>=6.0.2,<6.1
 streamlit>=1.38,<1.40
+plotly>=5.24,<6.0
 matplotlib>=3.9,<3.10
 pytest>=8.3,<9.0
 lime==0.2.0.1

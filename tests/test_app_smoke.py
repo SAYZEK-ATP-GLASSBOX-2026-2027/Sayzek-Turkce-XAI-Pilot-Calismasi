@@ -52,9 +52,9 @@ def test_app_smoke(monkeypatch, missing_explanations):
     assert [header.value for header in app.subheader[:2]] == ["BERTurk", "ELECTRA"]
     assert any("Pilot: 30 sentetik cümle" in caption.value for caption in app.caption)
     assert app.expander[0].label == "Tokenizer görünümü"
-    assert len(app.table[0].value) == 2
+    assert len(app.table[0].value) == 3
     if missing_explanations:
-        assert sum("pre-computed yok" in message.value for message in app.info) == 4
+        assert any("Canlı XAI hesapla" in message.value for message in app.info)
         assert not app.get("progress")
     else:
         expected_results = sum(
